@@ -627,9 +627,50 @@ void gestionarPedidos(vector<Pedido>& pedidos, vector<Plato>& platos, const vect
     while (opcion != 0);
 }
 
+// ingresando un nuevo plato
+void ingresarPlato(Plato& p) 
+{
+    p.codigo = leerEntero("Codigo del plato: ");
+    copiarTexto(p.nombre, 30, leerTexto("Nombre del plato (max. 29 caracteres): ", 29));
+    p.precio = leerReal("Precio en Bs.: ");
+    p.stock = leerEntero("Stock inicial: ");
+}
 
+// registrando la mesa nueva
+void registrarMesa(const Mesa& m, vector<Mesa>& v) 
+{
+    v.push_back(m);
+}
 
+// agregando la reserva al vector
+void registrarReserva(const Reserva& r, vector<Reserva>& v) 
+{
+    v.push_back(r);
+}
 
+// aca se modifica la reserva si cumple con todo
+void modificarReserva(Reserva& r, const vector<Mesa>& m_vec, const vector<Reserva>& r_vec) 
+{
+    Reserva propuesta = r;
+    copiarTexto(propuesta.cliente, 40, leerTexto("Nuevo nombre del cliente (max. 39 caracteres): ", 39));
+    propuesta.cantidad = leerEntero("Nueva cantidad de personas: ");
+    propuesta.mesa = leerEntero("Nuevo codigo de mesa: ");
+    leerFecha(propuesta.dia, propuesta.mes, propuesta.anio);
+    propuesta.hora = leerEntero("Nueva hora (0 a 23): ");
+    propuesta.minuto = leerEntero("Nuevo minuto (0 a 59): ");
 
+    if (validarModificacionReserva(propuesta, r.codigo, m_vec, r_vec)) 
+    {
+        r = propuesta;
+    } 
+    else 
+    {
+        r.cantidad = 0; // si falla lo mandamos en cero para que lo rechace el menu
+    }
+}
 
-
+// cancelando reserva
+void cancelarReserva(Reserva& r) 
+{
+    r.estado = 2;
+}
