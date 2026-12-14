@@ -127,6 +127,7 @@ void leerFecha(int& dia, int& mes, int& anio);
 void capturarFechaActual(int& dia, int& mes, int& anio, int& hora, int& minuto);
 string textoEstadoReserva(int estado);
 
+// Todos los templates para funciones basicas (no tocar)
 template <typename T>
 void cargarVector(const char nombreArchivo[], vector<T>& datos) {
     ifstream archivo(nombreArchivo, ios::binary);
@@ -139,7 +140,6 @@ void cargarVector(const char nombreArchivo[], vector<T>& datos) {
     archivo.close();
 }
 
-// Todos los templates para funciones basicas (no tocar)
 template <typename T>
 bool guardarVector(const char nombreArchivo[], const vector<T>& datos) {
     ofstream archivo(nombreArchivo, ios::binary | ios::out | ios::trunc);
@@ -636,6 +636,239 @@ void ingresarPlato(Plato& p)
     p.stock = leerEntero("Stock inicial: ");
 }
 
+//9ingresar mesa
+void ingresarMesa(Mesa& m) 
+{
+    m.codigo = leerEntero("Codigo de mesa: ");
+    m.capacidad = leerEntero("Capacidad de personas: ");
+    m.estado = 0;
+}
+
+//ingresar resrvas
+void ingresarReserva(Reserva& r) 
+{
+    copiarTexto(r.cliente, 40, leerTexto("Nombre del cliente (max. 39 caracteres): ", 39));
+    r.cantidad = leerEntero("Cantidad de personas: ");
+    r.mesa = leerEntero("Codigo de mesa: ");
+    leerFecha(r.dia, r.mes, r.anio);
+    r.hora = leerEntero("Hora (0 a 23): ");
+    r.minuto = leerEntero("Minuto (0 a 59): ");
+    r.estado = 0;
+}
+
+//ingresar nuevo pedido
+void ingresarPedido(Pedido& p)
+{
+    p.codigoMesa = leerEntero("Codigo de mesa ocupada: ");
+    p.codigoReserva = leerEntero("Codigo de reserva (0 si no tiene): ");
+    p.numeroItems = leerEntero("Cantidad de platos distintos (1 a 10): ");
+    if (p.numeroItems < 1 || p.numeroItems > 10) 
+    {
+        p.numeroItems = 0;
+        cout << "La cantidad de items debe estar entre 1 y 10.\n";
+        return;
+    }
+    for (int i = 0; i < p.numeroItems; i++) 
+    {
+        cout << "Item " << i + 1 << ":\n";
+        p.codigosPlato[i] = leerEntero("  Codigo de plato: ");
+        p.cantidades[i] = leerEntero("  Cantidad: ");
+        p.precios[i] = 0.0f;
+    }
+}
+
+//modulo de validar plato
+bool validarPlato(const Plato& p, const vector<Plato>& v) 
+{
+    if (p.codigo <= 0 || !isfinite(p.precio) || p.precio <= 0.0f || p.stock < 0 ||
+        p.nombre[0] == '\0') return false;
+    return buscarPlato(p.codigo, v) == -1;
+}
+
+//modulo de validar mesa
+bool validarMesa(const Mesa& m, const vector<Mesa>& v) 
+{
+    return m.codigo > 0 && m.capacidad > 0 && buscarMesa(m.codigo, v) == -1;
+}
+
+//modulo validar fecha y hora
+bool validarFechaHora(int d, int m, int a, int h, int min) 
+{
+    static const int diasMes[] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (a <= 0 || m < 1 || m > 12 || h < 0 || h > 23 || min < 0 || min > 59)
+        return false;
+    int maxDia = diasMes[m];
+    if (m == 2 && (a % 4 == 0 && (a % 100 != 0 || a % 400 == 0))) maxDia = 29;
+        return d >= 1 && d <= maxDia;
+}
+
+//validar mesa disponible
+bool mesaDisponible(int codMesa, int pers, int d, int m, int a, int h, int min, const vector<Mesa>& m_vec, const vector<Reserva>& r_vec) {
+    int posMesa = buscarMesa(codMesa, m_vec);
+    if (posMesa == -1 || pers <= 0 || pers > m_vec[posMesa].capacidad || !validarFechaHora(d, m, a, h, min)) 
+        return false;
+    int minutosNuevos = h * 60 + min;
+    for (size_t i = 0; i < r_vec.size(); i++) 
+    {
+        if (r_vec[i].estado == 0 && r_vec[i].mesa == codMesa && r_vec[i].dia == d && r_vec[i].mes == m && r_vec[i].anio == a)
+        {
+            int minutosExistentes = r_vec[i].hora * 60 + r_vec[i].minuto;
+            int diferencia = minutosNuevos - minutosExistentes;
+            if (diferencia < 0) diferencia = -diferencia;
+            if (diferencia < 120) return false;
+        }
+    }
+    return true;
+}
+
+//modulos de validacion y asi
+//validar llegada
+bool validarLlegada(const Reserva& r, int d, int m, int a) 
+{
+    return r.estado == 0 && r.dia == d && r.mes == m && r.anio == a;
+}
+
+//validar una modificacion en la reserva
+bool validarModificacionReserva(const Reserva& r_nueva, int codOriginal, const vector<Mesa>& m_vec, const vector<Reserva>& r_vec) 
+{
+    if (!validarFechaHora(r_nueva.dia, r_nueva.mes, r_nueva.anio, r_nueva.hora, r_nueva.minuto)) 
+        return false;
+    int posMesa = buscarMesa(r_nueva.mesa, m_vec);
+    if (posMesa == -1 || r_nueva.cantidad <= 0 || r_nueva.cantidad > m_vec[posMesa].capacidad) 
+        return false;
+    for (size_t i = 0; i < r_vec.size(); i++) {
+        const Reserva& otra = r_vec[i];
+        if (otra.codigo != codOriginal && otra.estado == 0 && otra.mesa == r_nueva.mesa && otra.dia == r_nueva.dia && otra.mes == r_nueva.mes && otra.anio == r_nueva.anio) 
+        {
+            int diferencia = (r_nueva.hora * 60 + r_nueva.minuto) - (otra.hora * 60 + otra.minuto);
+            if (diferencia < 0) 
+                diferencia = -diferencia;
+            if (diferencia < 120) 
+                return false;
+        }
+    }
+    return r_nueva.cliente[0] != '\0';
+}
+
+//validar pedidos
+bool validarPedido(const Pedido& p, const vector<Plato>& v) 
+{
+    if (p.numeroItems < 1 || p.numeroItems > 10 || p.codigoMesa <= 0 || p.codigoReserva < 0) 
+        return false;
+    for (int i = 0; i < p.numeroItems; i++) 
+    {
+        int pos = buscarPlato(p.codigosPlato[i], v);
+        if (pos == -1 || p.cantidades[i] <= 0 || v[pos].stock < p.cantidades[i]) 
+            return false;
+        for (int j = 0; j < i; j++)
+        {
+            if (p.codigosPlato[i] == p.codigosPlato[j]) 
+                return false;
+        }
+    }
+    return true;
+}
+
+//modulos para control de platos
+bool platoEnPedidos(int codPlato, const vector<Pedido>& v) {
+    for (size_t i = 0; i < v.size(); i++)
+        for (int j = 0; j < v[i].numeroItems && j < 10; j++)
+            if (v[i].codigosPlato[j] == codPlato) 
+                return true;
+    return false;
+}
+
+int buscarPlato(int codigo, const vector<Plato>& v) 
+{
+    for (size_t i = 0; i < v.size(); i++)
+        if (v[i].codigo == codigo) 
+            return static_cast<int>(i);
+    return -1;
+}
+
+int buscarMesa(int codigo, const vector<Mesa>& v) 
+{
+    for (size_t i = 0; i < v.size(); i++)
+        if (v[i].codigo == codigo) 
+            return static_cast<int>(i);
+    return -1;
+}
+
+int buscarReserva(int codigo, const vector<Reserva>& v) 
+{
+    for (size_t i = 0; i < v.size(); i++)
+        if (v[i].codigo == codigo) 
+            return static_cast<int>(i);
+    return -1;
+}
+
+float calcularTotalRecursivo(const float precios[], const int cantidades[], int n) 
+{
+    if (n <= 0) return 0.0f;
+    return precios[n - 1] * cantidades[n - 1] +
+           calcularTotalRecursivo(precios, cantidades, n - 1);
+}
+
+float calcularTotalPedido(const Pedido& p) 
+{
+    return calcularTotalRecursivo(p.precios, p.cantidades, p.numeroItems);
+}
+
+float calcularIngresos(int d, int m, int a, const vector<Pedido>& v) 
+{
+    float total = 0.0f;
+    for (size_t i = 0; i < v.size(); i++)
+        if (v[i].dia == d && v[i].mes == m && v[i].anio == a)
+            total += v[i].total;
+    return total;
+}
+
+int contarMesasOcupadas(const vector<Mesa>& v)
+{
+    int ocupadas = 0;
+    for (size_t i = 0; i < v.size(); i++)
+        if (v[i].estado == 1) ocupadas++;
+    return ocupadas;
+}
+
+float calcularOcupacion(const vector<Mesa>& v) 
+{
+    if (v.empty()) 
+        return 0.0f;
+    return contarMesasOcupadas(v) * 100.0f / static_cast<float>(v.size());
+}
+
+void registrarPlato(const Plato& p, vector<Plato>& v) 
+{
+    v.push_back(p);
+}
+
+void modificarPlato(Plato& p) 
+{
+    string nombre = leerTexto("Nuevo nombre (max. 29 caracteres): ", 29);
+    float precio = leerReal("Nuevo precio en Bs. (mayor que 0): ");
+    while (!isfinite(precio) || precio <= 0.0f) 
+    {
+        cout << "El precio debe ser mayor que cero.\n";
+        precio = leerReal("Nuevo precio en Bs.: ");
+    }
+    copiarTexto(p.nombre, 30, nombre);
+    p.precio = precio;
+}
+
+void reponerStock(int codigo, int cantidad, vector<Plato>& v) 
+{
+    int pos = buscarPlato(codigo, v);
+    if (pos != -1 && cantidad > 0 && v[pos].stock <= INT_MAX - cantidad)
+        v[pos].stock += cantidad;
+}
+
+void eliminarPlato(int pos, vector<Plato>& v) 
+{
+    if (pos >= 0 && pos < static_cast<int>(v.size()))
+        v.erase(v.begin() + pos);
+}
+
 // registrando la mesa nueva
 void registrarMesa(const Mesa& m, vector<Mesa>& v) 
 {
@@ -673,4 +906,230 @@ void modificarReserva(Reserva& r, const vector<Mesa>& m_vec, const vector<Reserv
 void cancelarReserva(Reserva& r) 
 {
     r.estado = 2;
+}
+
+void registrarLlegada(Reserva& r, Mesa& m) {
+    r.estado = 1;
+    m.estado = 1;
+}
+
+void liberarMesa(Mesa& m) {
+    m.estado = 0;
+}
+
+void registrarPedido(const Pedido& p, vector<Pedido>& v) {
+    v.push_back(p);
+}
+
+void descontarStock(const Pedido& p, vector<Plato>& v) {
+    for (int i = 0; i < p.numeroItems; i++) {
+        int pos = buscarPlato(p.codigosPlato[i], v);
+        if (pos != -1) v[pos].stock -= p.cantidades[i];
+    }
+}
+
+void mostrarPlatos(const vector<Plato>& v) {
+    if (v.empty()) {
+        cout << "No hay platos registrados.\n";
+        return;
+    }
+    cout << "\nCODIGO  NOMBRE                         PRECIO (Bs.)  STOCK\n";
+    for (size_t i = 0; i < v.size(); i++)
+        cout << left << setw(8) << v[i].codigo << setw(31) << v[i].nombre
+             << right << setw(12) << fixed << setprecision(2) << v[i].precio
+             << setw(7) << v[i].stock << "\n";
+}
+
+void mostrarMesas(const vector<Mesa>& v) {
+    if (v.empty()) {
+        cout << "No hay mesas registradas.\n";
+        return;
+    }
+    cout << "\nCODIGO  CAPACIDAD  ESTADO\n";
+    for (size_t i = 0; i < v.size(); i++)
+        cout << left << setw(8) << v[i].codigo << setw(11) << v[i].capacidad
+             << (v[i].estado == 1 ? "Ocupada" : "Libre") << "\n";
+}
+
+string textoEstadoReserva(int estado) {
+    if (estado == 0) return "Pendiente";
+    if (estado == 1) return "Atendida";
+    if (estado == 2) return "Cancelada";
+    return "Desconocido";
+}
+
+void mostrarReservas(const vector<Reserva>& v) {
+    if (v.empty()) {
+        cout << "No hay reservas registradas.\n";
+        return;
+    }
+    cout << "\nCOD.  CLIENTE                                  PERSONAS MESA FECHA       HORA  ESTADO\n";
+    for (size_t i = 0; i < v.size(); i++)
+        cout << left << setw(6) << v[i].codigo << setw(42) << v[i].cliente
+             << setw(9) << v[i].cantidad << setw(5) << v[i].mesa
+             << setfill('0') << setw(2) << v[i].dia << "/" << setw(2) << v[i].mes
+             << "/" << setw(4) << v[i].anio << setfill(' ')
+             << "  " << setfill('0') << setw(2) << v[i].hora << ":"
+             << setw(2) << v[i].minuto << setfill(' ')
+             << "  " << textoEstadoReserva(v[i].estado) << "\n";
+}
+
+void mostrarReporteIngresos(float total, int d, int m, int a) {
+    cout << "\nIngresos del " << setfill('0') << setw(2) << d << "/"
+         << setw(2) << m << "/" << setw(4) << a << setfill(' ')
+         << ": Bs. " << fixed << setprecision(2) << total << "\n";
+}
+
+void mostrarReporteOcupacion(float porcentaje, int ocupadas, int total) {
+    cout << "\nMesas ocupadas: " << ocupadas << " de " << total << "\n";
+    cout << "Ocupacion: " << fixed << setprecision(2) << porcentaje << "%\n";
+}
+
+void mostrarMovimientos(const vector<Movimiento>& v) {
+    if (v.empty()) {
+        cout << "La bitacora esta vacia.\n";
+        return;
+    }
+    cout << "\nCOD.  FECHA       HORA   TIPO                 DESCRIPCION\n";
+    for (size_t i = 0; i < v.size(); i++)
+        cout << left << setw(6) << v[i].codigo
+             << setfill('0') << setw(2) << v[i].dia << "/" << setw(2) << v[i].mes
+             << "/" << setw(4) << v[i].anio << setfill(' ')
+             << "  " << setfill('0') << setw(2) << v[i].hora << ":"
+             << setw(2) << v[i].minuto << setfill(' ')
+             << "  " << left << setw(21) << v[i].tipoOperacion
+             << v[i].descripcion << "\n";
+}
+
+void cargarArchivos(vector<Plato>& p, vector<Mesa>& m, vector<Reserva>& r,
+                    vector<Pedido>& ped, vector<Movimiento>& bit) {
+    cargarVector("platos.dat", p);
+    cargarVector("mesas.dat", m);
+    cargarVector("reservas.dat", r);
+    cargarVector("pedidos.dat", ped);
+    cargarVector("movimientos.dat", bit);
+}
+
+void guardarArchivos(const vector<Plato>& p, const vector<Mesa>& m,
+                     const vector<Reserva>& r, const vector<Pedido>& ped,
+                     const vector<Movimiento>& bit) {
+    bool correcto = true;
+    correcto = guardarVector("platos.dat", p) && correcto;
+    correcto = guardarVector("mesas.dat", m) && correcto;
+    correcto = guardarVector("reservas.dat", r) && correcto;
+    correcto = guardarVector("pedidos.dat", ped) && correcto;
+    correcto = guardarVector("movimientos.dat", bit) && correcto;
+    if (!correcto) cout << "Aviso: hubo un problema al guardar uno o mas archivos.\n";
+}
+
+void registrarMovimiento(const Movimiento& mov, vector<Movimiento>& bit) {
+    bit.push_back(mov);
+    ofstream archivo("movimientos.dat", ios::binary | ios::app);
+    if (archivo) {
+        archivo.write(reinterpret_cast<const char*>(&mov), sizeof(Movimiento));
+        if (!archivo) cout << "Aviso: no se pudo escribir el movimiento en disco.\n";
+        archivo.close();
+    } else {
+        cout << "Aviso: no se pudo abrir movimientos.dat para auditoria.\n";
+    }
+}
+
+int leerEntero(const string& mensaje) {
+    int valor;
+    while (true) {
+        cout << mensaje;
+        if (cin >> valor) return valor;
+        cout << "Ingrese un numero entero valido.\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+}
+
+float leerReal(const string& mensaje) {
+    float valor;
+    while (true) {
+        cout << mensaje;
+        if (cin >> valor && isfinite(valor)) return valor;
+        cout << "Ingrese un numero valido.\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+}
+
+string leerTexto(const string& mensaje, int largoMaximo) {
+    string texto;
+    do {
+        cout << mensaje;
+        getline(cin >> ws, texto);
+        if (texto.empty()) cout << "El texto no puede estar vacio.\n";
+        else if (static_cast<int>(texto.size()) > largoMaximo)
+            cout << "El texto supera el maximo de " << largoMaximo << " caracteres.\n";
+        else return texto;
+    } while (true);
+}
+
+void copiarTexto(char destino[], int capacidad, const string& texto) {
+    if (capacidad <= 0) return;
+    strncpy(destino, texto.c_str(), static_cast<size_t>(capacidad - 1));
+    destino[capacidad - 1] = '\0';
+}
+
+template <typename T>
+int siguienteCodigo(const vector<T>& v) {
+    int mayor = 0;
+    for (size_t i = 0; i < v.size(); i++)
+        if (v[i].codigo > mayor) mayor = v[i].codigo;
+    if (mayor == INT_MAX) return -1;
+    return mayor + 1;
+}
+
+int generarCodigo(const vector<Plato>& v) { return siguienteCodigo(v); }
+int generarCodigo(const vector<Mesa>& v) { return siguienteCodigo(v); }
+int generarCodigo(const vector<Reserva>& v) { return siguienteCodigo(v); }
+int generarCodigo(const vector<Pedido>& v) { return siguienteCodigo(v); }
+int generarCodigo(const vector<Movimiento>& v) { return siguienteCodigo(v); }
+
+void registrarOperacion(vector<Movimiento>& bitacora, const char tipo[],
+                        const string& descripcion) {
+    Movimiento mov = {};
+    mov.codigo = generarCodigo(bitacora);
+    if (mov.codigo <= 0) {
+        cout << "Aviso: no se pudo asignar codigo a la bitacora.\n";
+        return;
+    }
+    time_t ahora = time(NULL);
+    tm* fecha = localtime(&ahora);
+    if (fecha != NULL) {
+        mov.dia = fecha->tm_mday;
+        mov.mes = fecha->tm_mon + 1;
+        mov.anio = fecha->tm_year + 1900;
+        mov.hora = fecha->tm_hour;
+        mov.minuto = fecha->tm_min;
+    }
+    copiarTexto(mov.tipoOperacion, 20, tipo);
+    string resumen = descripcion;
+    if (static_cast<int>(resumen.size()) > 59) resumen = resumen.substr(0, 59);
+    copiarTexto(mov.descripcion, 60, resumen);
+    registrarMovimiento(mov, bitacora);
+}
+
+void leerFecha(int& dia, int& mes, int& anio) {
+    cout << "Fecha (dia/mes/anio):\n";
+    dia = leerEntero("  Dia: ");
+    mes = leerEntero("  Mes: ");
+    anio = leerEntero("  Anio: ");
+}
+
+void capturarFechaActual(int& dia, int& mes, int& anio, int& hora, int& minuto) {
+    time_t ahora = time(NULL);
+    tm* fecha = localtime(&ahora);
+    if (fecha == NULL) {
+        dia = mes = anio = hora = minuto = 0;
+        return;
+    }
+    dia = fecha->tm_mday;
+    mes = fecha->tm_mon + 1;
+    anio = fecha->tm_year + 1900;
+    hora = fecha->tm_hour;
+    minuto = fecha->tm_min;
 }
