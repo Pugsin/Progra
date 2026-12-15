@@ -1078,15 +1078,6 @@ void copiarTexto(char destino[], int capacidad, const string& texto) {
     destino[capacidad - 1] = '\0';
 }
 
-template <typename T>
-int siguienteCodigo(const vector<T>& v) {
-    int mayor = 0;
-    for (size_t i = 0; i < v.size(); i++)
-        if (v[i].codigo > mayor) mayor = v[i].codigo;
-    if (mayor == INT_MAX) return -1;
-    return mayor + 1;
-}
-
 int generarCodigo(const vector<Plato>& v) { return siguienteCodigo(v); }
 int generarCodigo(const vector<Mesa>& v) { return siguienteCodigo(v); }
 int generarCodigo(const vector<Reserva>& v) { return siguienteCodigo(v); }
