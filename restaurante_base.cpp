@@ -60,7 +60,7 @@ void gestionarMenu(vector<Plato>& platos, const vector<Pedido>& pedidos, vector<
 void gestionarMesas(vector<Mesa>& mesas, const vector<Reserva>& reservas, vector<Movimiento>& bitacora);
 void gestionarReservas(vector<Reserva>& reservas, const vector<Mesa>& mesas, vector<Movimiento>& bitacora);
 void gestionarPedidos(vector<Pedido>& pedidos, vector<Plato>& platos, const vector<Mesa>& mesas, const vector<Reserva>& reservas, vector<Movimiento>& bitacora);
-
+void inspeccionarArchivosDat();
 // aca osn los pedidos
 void ingresarPlato(Plato& p);
 void ingresarMesa(Mesa& m);
@@ -105,6 +105,7 @@ void descontarStock(const Pedido& p, vector<Plato>& v);
 void mostrarPlatos(const vector<Plato>& v);
 void mostrarMesas(const vector<Mesa>& v);
 void mostrarReservas(const vector<Reserva>& v);
+void mostrarPedidosDetalle(const vector<Pedido>& v);
 void mostrarReporteIngresos(float total, int d, int m, int a);
 void mostrarReporteOcupacion(float porcentaje, int ocupadas, int total);
 void mostrarMovimientos(const vector<Movimiento>& v);
@@ -191,6 +192,7 @@ void menu(vector<Plato>& platos, vector<Mesa>& mesas, vector<Reserva>& reservas,
         cout << "7. Ingresos diarios" << endl;
         cout << "8. Reporte de ocupacion" << endl;
         cout << "9. Auditoria / bitacora" << endl;
+        cout << "10. Ver contenido de archivos .dat" << endl;
         cout << "0. Guardar y salir" << endl;
         opcion = leerEntero("Seleccione una opcion: ");
         switch (opcion)
@@ -280,6 +282,9 @@ void menu(vector<Plato>& platos, vector<Mesa>& mesas, vector<Reserva>& reservas,
         }
         case 9:
             mostrarMovimientos(bitacora);
+            break;
+        case 10:
+            inspeccionarArchivosDat();
             break;
         case 0:
             break;
@@ -630,7 +635,80 @@ void gestionarPedidos(vector<Pedido>& pedidos, vector<Plato>& platos, const vect
     }
     while (opcion != 0);
 }
+// visor directo de los archivos binarios .dat en disco
+void inspeccionarArchivosDat()
+{
+    int opcion;
+    do
+    {
+        cout << "\n--- VISOR DE ARCHIVOS BINARIOS (.DAT) ---\n";
+        cout << "1. Leer platos.dat\n";
+        cout << "2. Leer mesas.dat\n";
+        cout << "3. Leer reservas.dat\n";
+        cout << "4. Leer pedidos.dat\n";
+        cout << "5. Leer movimientos.dat\n";
+        cout << "6. Ver todos los archivos .dat\n";
+        cout << "0. Volver\n";
+        opcion = leerEntero("Seleccione archivo a leer: ");
 
+        if (opcion == 1 || opcion == 6)
+        {
+            vector<Plato> temp;
+            cargarVector("platos.dat", temp);
+            cout << "\n[ARCHIVO: platos.dat | Registros: " << temp.size() << "]";
+            mostrarPlatos(temp);
+        }
+        if (opcion == 2 || opcion == 6)
+        {
+            vector<Mesa> temp;
+            cargarVector("mesas.dat", temp);
+            cout << "\n[ARCHIVO: mesas.dat | Registros: " << temp.size() << "]";
+            mostrarMesas(temp);
+        }
+        if (opcion == 3 || opcion == 6)
+        {
+            vector<Reserva> temp;
+            cargarVector("reservas.dat", temp);
+            cout << "\n[ARCHIVO: reservas.dat | Registros: " << temp.size() << "]";
+            mostrarReservas(temp);
+        }
+        if (opcion == 4 || opcion == 6)
+        {
+            vector<Pedido> temp;
+            cargarVector("pedidos.dat", temp);
+            cout << "\n[ARCHIVO: pedidos.dat | Registros: " << temp.size() << "]\n";
+            if (temp.empty())
+            {
+                cout << "No hay pedidos registrados.\n";
+            }
+            else
+            {
+                cout << "CODIGO  MESA  RESERVA  FECHA       TOTAL (Bs.)\n";
+                for (size_t i = 0; i < temp.size(); i++)
+                {
+                    cout << left << setw(8) << temp[i].codigo
+                         << setw(6) << temp[i].codigoMesa
+                         << setw(9) << temp[i].codigoReserva
+                         << setfill('0') << setw(2) << temp[i].dia << "/"
+                         << setw(2) << temp[i].mes << "/"
+                         << setw(4) << temp[i].anio << setfill(' ')
+                         << "   " << fixed << setprecision(2) << temp[i].total << "\n";
+                }
+            }
+        }
+        if (opcion == 5 || opcion == 6)
+        {
+            vector<Movimiento> temp;
+            cargarVector("movimientos.dat", temp);
+            cout << "\n[ARCHIVO: movimientos.dat | Registros: " << temp.size() << " | Bytes: " << temp.size() * sizeof(Movimiento) << "]";
+            mostrarMovimientos(temp);
+        }
+        if (opcion < 0 || opcion > 6)
+        {
+            cout << "Opcion fuera de rango.\n";
+        }
+    } while (opcion != 0);
+}
 // ingresando un nuevo plato
 void ingresarPlato(Plato& p)
 {
