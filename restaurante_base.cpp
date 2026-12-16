@@ -63,8 +63,8 @@ void gestionarReservas(vector<Reserva>& reservas, const vector<Mesa>& mesas, vec
 void gestionarPedidos(vector<Pedido>& pedidos, vector<Plato>& platos, const vector<Mesa>& mesas, const vector<Reserva>& reservas, vector<Movimiento>& bitacora);
 void inspeccionarArchivosDat();
 // aca osn los pedidos
-void ingresarPlato(Plato& p);
-void ingresarMesa(Mesa& m);
+bool ingresarPlato(Plato& p, const vector<Plato>& v);
+bool ingresarMesa(Mesa& m, const vector<Mesa>& v);
 void ingresarReserva(Reserva& r);
 void ingresarPedido(Pedido& p);
 
@@ -193,14 +193,13 @@ void menu(vector<Plato>& platos, vector<Mesa>& mesas, vector<Reserva>& reservas,
         cout << "7. Ingresos diarios" << endl;
         cout << "8. Reporte de ocupacion" << endl;
         cout << "9. Auditoria / bitacora" << endl;
-        cout << "10. Ver contenido de archivos .dat" << endl;
         cout << "0. Guardar y salir" << endl;
         opcion = leerEntero("Seleccione una opcion: ");
         switch (opcion)
         {
         case 1:
-            gestionarMenu(platos, pedidos, bitacora);
-            break;
+         gestionarMenu(platos, pedidos, bitacora);
+         break;
         case 2:
             gestionarMesas(mesas, reservas, bitacora);
             break;
@@ -208,8 +207,28 @@ void menu(vector<Plato>& platos, vector<Mesa>& mesas, vector<Reserva>& reservas,
             gestionarReservas(reservas, mesas, bitacora);
             break;
         case 4:
-            gestionarPedidos(pedidos, platos, mesas, reservas, bitacora);
+        {
+            if (platos.empty())
+            {
+                cout << "No hay platos registrados para modificar.\n";
+                break;
+            }
+            mostrarPlatos(platos);
+            int codigo = leerEntero("\nCodigo de plato a modificar: ");
+            int pos = buscarPlato(codigo, platos);
+            if (pos == -1)
+            {
+                cout << "No se encontro el plato.\n";
+            }
+            else
+            {
+                modificarPlato(platos[pos]);
+                registrarOperacion(bitacora, "PLATO",
+                                   "Plato modificado: " + string(platos[pos].nombre));
+                cout << "Datos del plato actualizados.\n";
+            }
             break;
+        }
         case 5:
         {
             int codigo = leerEntero("Codigo de reserva: ");
@@ -284,9 +303,6 @@ void menu(vector<Plato>& platos, vector<Mesa>& mesas, vector<Reserva>& reservas,
         case 9:
             mostrarMovimientos(bitacora);
             break;
-        case 10:
-            inspeccionarArchivosDat();
-            break;
         case 0:
             break;
         default:
@@ -309,14 +325,17 @@ void gestionarMenu(vector<Plato>& platos, const vector<Pedido>& pedidos, vector<
         if (opcion == 1)
         {
             Plato nuevo = {};
-            ingresarPlato(nuevo);
+            if (!ingresarPlato(nuevo, platos))
+            {
+                continue;
+            }
             if (validarPlato(nuevo, platos)) {
                 registrarPlato(nuevo, platos);
                 registrarOperacion(bitacora, "PLATO",
                                    "Plato registrado: " + string(nuevo.nombre));
                 cout << "Plato registrado.\n";
             } else {
-                cout << "Registro rechazado: codigo duplicado/no positivo, precio no positivo o stock negativo.\n";
+                cout << "Registro rechazado: precio no positivo o stock negativo.\n";
             }
         }
         else if (opcion == 2)
@@ -402,7 +421,10 @@ void gestionarMesas(vector<Mesa>& mesas, const vector<Reserva>& reservas, vector
         if (opcion == 1)
         {
             Mesa nueva = {};
-            ingresarMesa(nueva);
+            if (!ingresarMesa(nueva, mesas))
+            {
+                continue;
+            }
             if (validarMesa(nueva, mesas))
             {
                 registrarMesa(nueva, mesas);
@@ -412,7 +434,7 @@ void gestionarMesas(vector<Mesa>& mesas, const vector<Reserva>& reservas, vector
             }
             else
             {
-                cout << "Registro rechazado: codigo duplicado/no positivo o capacidad no positiva.\n";
+                cout << "Registro rechazado: capacidad no positiva.\n";
             }
         }
         else if (opcion == 2)
@@ -454,7 +476,6 @@ void gestionarMesas(vector<Mesa>& mesas, const vector<Reserva>& reservas, vector
     }
     while (opcion != 0);
 }
-
 //menu gestion reservas
 void gestionarReservas(vector<Reserva>& reservas, const vector<Mesa>& mesas, vector<Movimiento>& bitacora) {
     int opcion;
@@ -636,95 +657,43 @@ void gestionarPedidos(vector<Pedido>& pedidos, vector<Plato>& platos, const vect
     }
     while (opcion != 0);
 }
-// visor directo de los archivos binarios .dat en disco
-void inspeccionarArchivosDat()
-{
-    int opcion;
-    do
-    {
-        cout << "\n--- VISOR DE ARCHIVOS BINARIOS (.DAT) ---\n";
-        cout << "1. Leer platos.dat\n";
-        cout << "2. Leer mesas.dat\n";
-        cout << "3. Leer reservas.dat\n";
-        cout << "4. Leer pedidos.dat\n";
-        cout << "5. Leer movimientos.dat\n";
-        cout << "6. Ver todos los archivos .dat\n";
-        cout << "0. Volver\n";
-        opcion = leerEntero("Seleccione archivo a leer: ");
-
-        if (opcion == 1 || opcion == 6)
-        {
-            vector<Plato> temp;
-            cargarVector("platos.dat", temp);
-            cout << "\n[ARCHIVO: platos.dat | Registros: " << temp.size() << "]";
-            mostrarPlatos(temp);
-        }
-        if (opcion == 2 || opcion == 6)
-        {
-            vector<Mesa> temp;
-            cargarVector("mesas.dat", temp);
-            cout << "\n[ARCHIVO: mesas.dat | Registros: " << temp.size() << "]";
-            mostrarMesas(temp);
-        }
-        if (opcion == 3 || opcion == 6)
-        {
-            vector<Reserva> temp;
-            cargarVector("reservas.dat", temp);
-            cout << "\n[ARCHIVO: reservas.dat | Registros: " << temp.size() << "]";
-            mostrarReservas(temp);
-        }
-        if (opcion == 4 || opcion == 6)
-        {
-            vector<Pedido> temp;
-            cargarVector("pedidos.dat", temp);
-            cout << "\n[ARCHIVO: pedidos.dat | Registros: " << temp.size() << "]\n";
-            if (temp.empty())
-            {
-                cout << "No hay pedidos registrados.\n";
-            }
-            else
-            {
-                cout << "CODIGO  MESA  RESERVA  FECHA       TOTAL (Bs.)\n";
-                for (size_t i = 0; i < temp.size(); i++)
-                {
-                    cout << left << setw(8) << temp[i].codigo
-                         << setw(6) << temp[i].codigoMesa
-                         << setw(9) << temp[i].codigoReserva
-                         << setfill('0') << setw(2) << temp[i].dia << "/"
-                         << setw(2) << temp[i].mes << "/"
-                         << setw(4) << temp[i].anio << setfill(' ')
-                         << "   " << fixed << setprecision(2) << temp[i].total << "\n";
-                }
-            }
-        }
-        if (opcion == 5 || opcion == 6)
-        {
-            vector<Movimiento> temp;
-            cargarVector("movimientos.dat", temp);
-            cout << "\n[ARCHIVO: movimientos.dat | Registros: " << temp.size() << " | Bytes: " << temp.size() * sizeof(Movimiento) << "]";
-            mostrarMovimientos(temp);
-        }
-        if (opcion < 0 || opcion > 6)
-        {
-            cout << "Opcion fuera de rango.\n";
-        }
-    } while (opcion != 0);
-}
 // ingresando un nuevo plato
-void ingresarPlato(Plato& p)
+bool ingresarPlato(Plato& p, const vector<Plato>& v)
 {
     p.codigo = leerEntero("Codigo del plato: ");
+    if (p.codigo <= 0)
+    {
+        cout << "Error: el codigo debe ser mayor que cero.\n";
+        return false;
+    }
+    if (buscarPlato(p.codigo, v) != -1)
+    {
+        cout << "Error: ya existe un plato registrado con el codigo " << p.codigo << ".\n";
+        return false;
+    }
     copiarTexto(p.nombre, 30, leerTexto("Nombre del plato (max. 29 caracteres): ", 29));
     p.precio = leerReal("Precio en Bs.: ");
     p.stock = leerEntero("Stock inicial: ");
+    return true;
 }
 
-//9ingresar mesa
-void ingresarMesa(Mesa& m)
+// ingresar mesa con validacion inmediata de codigo
+bool ingresarMesa(Mesa& m, const vector<Mesa>& v)
 {
     m.codigo = leerEntero("Codigo de mesa: ");
+    if (m.codigo <= 0)
+    {
+        cout << "Error: el codigo de mesa debe ser mayor que cero.\n";
+        return false;
+    }
+    if (buscarMesa(m.codigo, v) != -1)
+    {
+        cout << "Error: ya existe una mesa registrada con el codigo " << m.codigo << ".\n";
+        return false;
+    }
     m.capacidad = leerEntero("Capacidad de personas: ");
     m.estado = 0;
+    return true;
 }
 
 //ingresar resrvas
@@ -928,15 +897,47 @@ void registrarPlato(const Plato& p, vector<Plato>& v)
 
 void modificarPlato(Plato& p)
 {
-    string nombre = leerTexto("Nuevo nombre (max. 29 caracteres): ", 29);
-    float precio = leerReal("Nuevo precio en Bs. (mayor que 0): ");
-    while (!isfinite(precio) || precio <= 0.0f)
+    int rubro;
+    do
     {
-        cout << "El precio debe ser mayor que cero.\n";
-        precio = leerReal("Nuevo precio en Bs.: ");
-    }
-    copiarTexto(p.nombre, 30, nombre);
-    p.precio = precio;
+        cout << "\n--- MODIFICAR PLATO: " << p.nombre << " (Cod. " << p.codigo << ") ---\n";
+        cout << "1. Nombre (actual: " << p.nombre << ")\n";
+        cout << "2. Precio (actual: Bs. " << fixed << setprecision(2) << p.precio << ")\n";
+        cout << "3. Stock  (actual: " << p.stock << ")\n";
+        cout << "4. Modificar todos los rubros\n";
+        cout << "0. Terminar modificacion\n";
+        rubro = leerEntero("Seleccione el rubro a modificar: ");
+
+        if (rubro == 1 || rubro == 4)
+        {
+            string nombre = leerTexto("Nuevo nombre (max. 29 caracteres): ", 29);
+            copiarTexto(p.nombre, 30, nombre);
+        }
+        if (rubro == 2 || rubro == 4)
+        {
+            float precio = leerReal("Nuevo precio en Bs. (mayor que 0): ");
+            while (!isfinite(precio) || precio <= 0.0f)
+            {
+                cout << "El precio debe ser mayor que cero.\n";
+                precio = leerReal("Nuevo precio en Bs.: ");
+            }
+            p.precio = precio;
+        }
+        if (rubro == 3 || rubro == 4)
+        {
+            int stock = leerEntero("Nuevo stock (mayor o igual a 0): ");
+            while (stock < 0)
+            {
+                cout << "El stock no puede ser negativo.\n";
+                stock = leerEntero("Nuevo stock: ");
+            }
+            p.stock = stock;
+        }
+        if (rubro < 0 || rubro > 4)
+        {
+            cout << "Opcion fuera de rango.\n";
+        }
+    } while (rubro != 0 && rubro != 4);
 }
 
 void reponerStock(int codigo, int cantidad, vector<Plato>& v)
